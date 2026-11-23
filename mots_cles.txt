@@ -1,0 +1,10 @@
+devops
+ci/cd
+pipeline
+continuous integration
+continuous delivery
+automation
+test
+tests
+testing
+-copilot
