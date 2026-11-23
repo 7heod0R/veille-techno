@@ -1,3 +1,6 @@
 __pycache__/
 *.pyc
 ~$*.xlsx
+
+# La clé d'accès Google ne doit JAMAIS être envoyée sur GitHub
+cle_google.json

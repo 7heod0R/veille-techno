@@ -8,17 +8,18 @@ import os
 import subprocess
 import sys
 import tkinter as tk
+import webbrowser
 from tkinter import messagebox
 
 import veille
 
-# --- Couleurs et police (le même bleu que l'en-tête de l'Excel)
+# --- Couleurs et police (le même bleu que l'en-tête du tableau)
 BLEU, BLEU_FONCE, BLEU_CLAIR = "#1F4E78", "#163A5A", "#E8EEF5"
 FOND, CARTE, BORDURE = "#F3F5F8", "#FFFFFF", "#DDE3EA"
 TEXTE, GRIS, VERT = "#1F2937", "#6B7280", "#1E7B3C"
 POLICE = "Segoe UI"
 
-ETAPES = ["Lire les flux RSS", "Trier les articles", "Enregistrer dans l'Excel"]
+ETAPES = ["Lire les flux RSS", "Trier les articles", "Enregistrer dans le tableau"]
 ETATS = {                     # couleur de fond, couleur du texte, symbole
     "attente":  ("#EEF1F5", GRIS, "○"),
     "en_cours": ("#FFF4D6", "#8A5A00", "●"),
@@ -126,14 +127,14 @@ class Fenetre(tk.Tk):
         self.journal.tag_configure("ajout", foreground="#86EFAC")
         self.journal.tag_configure("fin", foreground="white", font=("Consolas", 10, "bold"))
 
-        # --- Le résultat et les liens vers l'Excel
+        # --- Le résultat et les liens vers le tableau
         bas = tk.Frame(corps, bg=FOND)
         bas.pack(fill="x")
         self.resultat = tk.Label(bas, text="Prêt.", bg=FOND, fg=GRIS, font=(POLICE, 10, "bold"))
         self.resultat.pack(side="left")
         bouton(bas, "Ouvrir le dossier", lambda: ouvrir(veille.DOSSIER), principal=False).pack(side="right")
-        self.bouton_excel = bouton(bas, "Ouvrir l'Excel", lambda: ouvrir(veille.FICHIER_EXCEL))
-        self.bouton_excel.configure(state="disabled")
+        self.bouton_excel = bouton(bas, "Ouvrir le tableau",
+                                   lambda: webbrowser.open(veille.ADRESSE_GOOGLE_SHEET))
         self.bouton_excel.pack(side="right", padx=8)
 
     @staticmethod
@@ -166,7 +167,6 @@ class Fenetre(tk.Tk):
 
         veille.enregistrer_mots_cles(mots_cles, mots_exclus)
         self.bouton.configure(state="disabled", text="Collecte en cours…")
-        self.bouton_excel.configure(state="disabled")
         self.journal.configure(state="normal")
         self.journal.delete("1.0", "end")
         self.resultat.configure(text="Collecte en cours…", fg=GRIS)
@@ -175,10 +175,6 @@ class Fenetre(tk.Tk):
             nombre = veille.collecter(mots_cles, mots_exclus, self.afficher, self.etape)
             self.etape(len(ETAPES) + 1)                      # tout en vert
             self.resultat.configure(text=f"✓  Terminé : {nombre} article(s) ajouté(s)", fg=VERT)
-            self.bouton_excel.configure(state="normal")
-        except PermissionError:
-            messagebox.showerror("Excel ouvert", "Ferme le fichier Excel, puis relance la collecte.")
-            self.resultat.configure(text="Prêt.", fg=GRIS)
         except Exception as erreur:
             messagebox.showerror("Erreur", str(erreur))
             self.resultat.configure(text="Prêt.", fg=GRIS)

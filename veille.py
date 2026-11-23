@@ -4,24 +4,33 @@ Moteur de collecte pour ma veille technologique.
 Les 3 étapes (les mêmes que sur le schéma de l'interface) :
   1. lire les flux RSS de mes sources ;
   2. trier : ignorer les doublons et les articles sans mes mots-clés ;
-  3. enregistrer les articles gardés dans l'Excel (statut « À trier »).
+  3. enregistrer les articles gardés dans mon Google Sheets (statut « À trier »).
 
 Utilisable de deux façons :
   - python veille.py     -> automatique (GitHub Actions, chaque lundi)
   - python interface.py  -> fenêtre graphique sur mon PC
 """
 
+import json
+import os
 import re
 from datetime import datetime
 from pathlib import Path
 
 import feedparser
-from openpyxl import load_workbook
-from openpyxl.styles import Font, Alignment
+import gspread
 
 DOSSIER = Path(__file__).parent
-FICHIER_EXCEL = DOSSIER / "veille_ci_cd.xlsx"
 FICHIER_MOTS_CLES = DOSSIER / "mots_cles.txt"
+
+# Mon Google Sheets « Veille technologique – BDD » (l'identifiant est dans son adresse)
+ID_GOOGLE_SHEET = "180iNoKH82LkWPb3yjsU5dTcCs0lPa8eVLZPwO3OezTA"
+ADRESSE_GOOGLE_SHEET = f"https://docs.google.com/spreadsheets/d/{ID_GOOGLE_SHEET}/edit"
+
+# La clé d'accès du robot (compte de service Google). Elle n'est JAMAIS sur GitHub :
+#   - sur GitHub Actions : dans le secret GOOGLE_CREDENTIALS ;
+#   - sur mon PC : dans le fichier cle_google.json (ignoré par Git).
+FICHIER_CLE = DOSSIER / "cle_google.json"
 
 # Les mêmes sources que dans mon Feedly
 SOURCES = {
@@ -32,6 +41,10 @@ SOURCES = {
     # Copier l'adresse du flux depuis Feedly (clic sur la source > paramètres) :
     # "DevSecOps Documentation": "https://...",
 }
+
+# Colonnes du tableau (comptées à partir de 0 : A = 0, E = 4, L = 11)
+COL_ARTICLE, COL_LIEN = 4, 11
+PREMIERE_LIGNE = 5          # les articles commencent à la ligne 5 (lignes 1 à 4 = titre et en-têtes)
 
 
 # ---------------------------------------------------------------------------
@@ -63,7 +76,7 @@ def contient_mot(texte, mot):
 
 
 def est_pertinent(titre, resume, mots_cles, mots_exclus):
-    """Renvoie True si l'article mérite d'être ajouté dans l'Excel."""
+    """Renvoie True si l'article mérite d'être ajouté au tableau."""
     texte = (titre + " " + resume).lower()          # titre + résumé, sans majuscules
     nb_mots_cles = sum(contient_mot(texte, mot) for mot in mots_cles)
     sujet_exclu = any(contient_mot(texte, mot) for mot in mots_exclus)
@@ -74,50 +87,42 @@ def est_pertinent(titre, resume, mots_cles, mots_exclus):
 
 
 # ---------------------------------------------------------------------------
-# Lecture et écriture de l'Excel
+# Lecture et écriture dans Google Sheets
 # ---------------------------------------------------------------------------
 
-def deja_presents(feuille):
-    """Liens et titres déjà dans l'Excel, pour éviter les doublons."""
+def ouvrir_tableau():
+    """Se connecte au Google Sheets avec la clé du robot et renvoie l'onglet « Veille »."""
+    if "GOOGLE_CREDENTIALS" in os.environ:                      # sur GitHub Actions
+        client = gspread.service_account_from_dict(json.loads(os.environ["GOOGLE_CREDENTIALS"]))
+    elif FICHIER_CLE.exists():                                   # sur mon PC
+        client = gspread.service_account(filename=FICHIER_CLE)
+    else:
+        raise RuntimeError("Clé Google introuvable : ajoute le secret GOOGLE_CREDENTIALS "
+                           "(GitHub) ou le fichier cle_google.json (PC).")
+    return client.open_by_key(ID_GOOGLE_SHEET).worksheet("Veille")
+
+
+def deja_presents(lignes):
+    """Titres et liens déjà dans le tableau, pour éviter les doublons."""
     deja_vus = set()
-    for ligne in range(5, feuille.max_row + 1):
-        titre = feuille.cell(ligne, 5).value
-        lien = feuille.cell(ligne, 12).hyperlink
-        if titre:
-            deja_vus.add(titre.strip().lower())
-        if lien:
-            deja_vus.add(lien.target)
+    for ligne in lignes:
+        if len(ligne) > COL_ARTICLE and ligne[COL_ARTICLE]:
+            deja_vus.add(ligne[COL_ARTICLE].strip().lower())
+        if len(ligne) > COL_LIEN and ligne[COL_LIEN]:
+            deja_vus.add(ligne[COL_LIEN].strip())
     return deja_vus
 
 
-def derniere_ligne(feuille):
-    """Numéro de la dernière ligne qui contient un article."""
-    ligne = 4
-    while feuille.cell(ligne + 1, 5).value:
-        ligne += 1
-    return ligne
-
-
-def ajouter_article(feuille, ligne, source, article):
-    """Écrit un article sur une nouvelle ligne de l'Excel."""
+def nouvelle_ligne(numero, source, article):
+    """Une ligne du tableau, colonne par colonne de A à P."""
     date = article.get("published_parsed") or article.get("updated_parsed")
-    valeurs = {
-        1: ligne - 4,                                # ID
-        4: "À trier",                                # Statut
-        5: article.title,                            # Article
-        6: source,                                   # Source
-        8: datetime(*date[:3]) if date else None,    # Date
-        12: article.link,                            # Lien
-        13: "Agent",                                 # Ajouté par
-        15: "non",                                   # Lu ?
-    }
-    for colonne, valeur in valeurs.items():
-        cellule = feuille.cell(ligne, colonne, valeur)
-        cellule.font = Font(name="Arial", size=10)
-        cellule.alignment = Alignment(vertical="top", wrap_text=True)
-    feuille.cell(ligne, 8).number_format = "DD/MM/YYYY"
-    feuille.cell(ligne, 12).hyperlink = article.link
-    feuille.cell(ligne, 12).font = Font(name="Arial", size=9, color="0563C1", underline="single")
+    return [
+        numero, "", "", "À trier",                          # ID, Niveau, Phase prévue, Statut
+        article.title, source, "",                          # Article, Source, Langue
+        datetime(*date[:3]).strftime("%d/%m/%Y") if date else "",   # Date
+        "", "", "",                                         # Date des faits, Mot-clé, Résumé
+        article.link, "Agent", "", "non", "",               # Lien, Ajouté par, Score, Lu ?, Notes
+    ]
 
 
 # ---------------------------------------------------------------------------
@@ -140,9 +145,10 @@ def collecter(mots_cles, mots_exclus, afficher=print, etape=lambda numero: None)
 
     # Étape 2 : trier
     etape(2)
-    classeur = load_workbook(FICHIER_EXCEL)
-    feuille = classeur["Veille"]
-    deja_vus = deja_presents(feuille)
+    tableau = ouvrir_tableau()
+    lignes = tableau.get_all_values()[PREMIERE_LIGNE - 1:]
+    lignes = [l for l in lignes if len(l) > COL_ARTICLE and l[COL_ARTICLE]]   # lignes remplies
+    deja_vus = deja_presents(lignes)
     gardes = []
     for source, article in articles:
         nouveau = article.link not in deja_vus and article.title.strip().lower() not in deja_vus
@@ -153,12 +159,11 @@ def collecter(mots_cles, mots_exclus, afficher=print, etape=lambda numero: None)
 
     # Étape 3 : enregistrer
     etape(3)
-    ligne = derniere_ligne(feuille)
-    for source, article in gardes:
-        ligne += 1
-        ajouter_article(feuille, ligne, source, article)
-    feuille.auto_filter.ref = f"A4:P{ligne}"
-    classeur.save(FICHIER_EXCEL)
+    nouvelles = [nouvelle_ligne(len(lignes) + i + 1, source, article)
+                 for i, (source, article) in enumerate(gardes)]
+    if nouvelles:
+        # RAW : le texte est écrit tel quel, jamais interprété comme une formule
+        tableau.append_rows(nouvelles, value_input_option="RAW", table_range="A4")
 
     afficher(f"\n{len(gardes)} nouvel(s) article(s) ajouté(s) avec le statut « À trier ».")
     return len(gardes)

@@ -1,11 +1,12 @@
 # Collecte automatique de veille technologique
 
 Le programme lit mes flux RSS, garde les articles qui contiennent mes mots-clés et les
-ajoute dans `veille_ci_cd.xlsx` avec le statut **« À trier »**. Ensuite, c'est moi qui
-trie (Retenu / Réserve / Rejeté) et qui écris les résumés.
+ajoute dans mon **Google Sheets « Veille technologique – BDD »** avec le statut
+**« À trier »**. Ensuite, c'est moi qui trie (Retenu / Réserve / Rejeté) et qui écris les
+résumés, directement dans le tableau, depuis n'importe quel ordinateur.
 
 Il fonctionne en 3 étapes :
-**1. Lire les flux RSS → 2. Trier les articles → 3. Enregistrer dans l'Excel**
+**1. Lire les flux RSS → 2. Trier les articles → 3. Enregistrer dans le tableau**
 
 ## Contenu du dépôt
 
@@ -15,22 +16,36 @@ Il fonctionne en 3 étapes :
 | `interface.py` | La fenêtre graphique (Tkinter) pour lancer la collecte sur mon PC |
 | `mots_cles.txt` | Mes mots-clés (un par ligne ; `-` devant = sujet exclu) |
 | `.github/workflows/veille.yml` | Le pipeline : lance `veille.py` chaque lundi sur GitHub |
-| `veille_ci_cd.xlsx` | Ma base de données de veille |
+
+## La clé d'accès du robot
+
+Le programme écrit dans Google Sheets avec un **compte de service** Google (un compte
+« robot »). Sa clé est un fichier JSON qui ne doit **jamais** être envoyé sur GitHub :
+
+- **sur GitHub Actions**, la clé est rangée dans le secret `GOOGLE_CREDENTIALS`
+  (Settings → Secrets and variables → Actions) ;
+- **sur mon PC**, la clé est dans le fichier `cle_google.json`, à côté de `veille.py`.
+  Ce fichier est listé dans `.gitignore`, donc Git ne l'envoie jamais.
+
+Le Google Sheets est partagé avec l'adresse e-mail du compte de service, en tant
+qu'« Éditeur », et avec personne d'autre.
+
+Le workflow n'a que le droit de **lire** le dépôt (`permissions: contents: read`) :
+il n'a pas besoin d'y écrire, puisque les articles vont dans Google Sheets.
 
 ## Deux façons de lancer la collecte
 
+**Automatiquement sur GitHub :** chaque lundi à 6h17 (UTC), ou avec le bouton
+**Run workflow** de l'onglet Actions.
+
 **Sur mon PC, avec la fenêtre :**
 ```
-pip install feedparser openpyxl
+pip install feedparser gspread
 python interface.py
 ```
 Je modifie les mots-clés dans la fenêtre, je clique sur **Lancer la collecte**,
-puis sur **Ouvrir l'Excel**. Les mots-clés sont enregistrés dans `mots_cles.txt`.
-(L'Excel doit être fermé pendant la collecte.)
-
-**Automatiquement sur GitHub :** chaque lundi, le workflow lance `python veille.py`
-avec les mots-clés de `mots_cles.txt`. Si je les change sur mon PC, je dépose le
-nouveau `mots_cles.txt` sur GitHub pour que le lancement du lundi les utilise aussi.
+puis sur **Ouvrir le tableau**. Les mots-clés sont enregistrés dans `mots_cles.txt` :
+je dépose le nouveau fichier sur GitHub pour que le lancement du lundi les utilise aussi.
 
 ## Les règles de tri : `est_pertinent()`
 
@@ -41,8 +56,12 @@ nouveau `mots_cles.txt` sur GitHub pour que le lancement du lundi les utilise au
 5. Exception : si l'article parle d'un **sujet exclu** (par exemple Copilot),
    il faut **au moins 2 mots-clés** pour le garder.
 
+Les titres sont écrits dans le tableau en mode `RAW` : un titre qui commencerait par `=`
+reste du texte et n'est jamais exécuté comme une formule.
+
 ## Faire évoluer la veille
 
 À chaque nouvelle phase de l'entonnoir, je change les mots-clés dans la fenêtre
 (ou dans `mots_cles.txt`). Pour ajouter une source, je complète `SOURCES` en haut
-de `veille.py`.
+de `veille.py`. Pour récupérer un Excel (pour le BTS) : dans Google Sheets,
+Fichier → Télécharger → Microsoft Excel (.xlsx).
