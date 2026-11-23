@@ -49,7 +49,9 @@ je dépose le nouveau fichier sur GitHub pour que le lancement du lundi les util
 
 ## Les règles de tri : `est_pertinent()`
 
-1. On cherche dans le **titre et le résumé**.
+0. On ignore les articles de **plus de 14 jours** (`JOURS_MAX`).
+1. On cherche dans le **titre et le début du résumé** (300 caractères, `LONGUEUR_RESUME`) :
+   certains flux, comme le Kubernetes Blog, mettent l'article entier dans le résumé.
 2. Les **majuscules sont ignorées** (« DevOps » = « devops »).
 3. On cherche des **mots entiers** : « test » est reconnu, mais pas dans « latest ».
 4. Il faut **au moins 1 mot-clé**.

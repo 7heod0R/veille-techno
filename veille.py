@@ -14,7 +14,7 @@ Utilisable de deux façons :
 import json
 import os
 import re
-from datetime import datetime
+from datetime import datetime, timedelta
 from pathlib import Path
 
 import feedparser
@@ -41,6 +41,10 @@ SOURCES = {
     # Copier l'adresse du flux depuis Feedly (clic sur la source > paramètres) :
     # "DevSecOps Documentation": "https://...",
 }
+
+# Réglages du tri
+JOURS_MAX = 14              # on ignore les articles de plus de 14 jours (la collecte est hebdomadaire)
+LONGUEUR_RESUME = 300       # certains flux mettent l'article entier : on ne garde que le début
 
 # Colonnes du tableau (comptées à partir de 0 : A = 0, E = 4, L = 11)
 COL_ARTICLE, COL_LIEN = 4, 11
@@ -73,6 +77,18 @@ def enregistrer_mots_cles(mots_cles, mots_exclus):
 def contient_mot(texte, mot):
     """Vrai si `mot` apparaît comme un mot entier (« test » mais pas « latest »)."""
     return re.search(r"\b" + re.escape(mot) + r"\b", texte) is not None
+
+
+def est_recent(article):
+    """Vrai si l'article date de moins de JOURS_MAX jours (ou s'il n'a pas de date)."""
+    date = article.get("published_parsed") or article.get("updated_parsed")
+    return date is None or datetime(*date[:6]) >= datetime.now() - timedelta(days=JOURS_MAX)
+
+
+def debut_du_resume(article):
+    """Le résumé sans balises HTML, limité à ses LONGUEUR_RESUME premiers caractères."""
+    texte = re.sub(r"<[^>]+>", " ", article.get("summary", ""))
+    return texte[:LONGUEUR_RESUME]
 
 
 def est_pertinent(titre, resume, mots_cles, mots_exclus):
@@ -152,7 +168,8 @@ def collecter(mots_cles, mots_exclus, afficher=print, etape=lambda numero: None)
     gardes = []
     for source, article in articles:
         nouveau = article.link not in deja_vus and article.title.strip().lower() not in deja_vus
-        if nouveau and est_pertinent(article.title, article.get("summary", ""), mots_cles, mots_exclus):
+        if nouveau and est_recent(article) and est_pertinent(
+                article.title, debut_du_resume(article), mots_cles, mots_exclus):
             gardes.append((source, article))
             deja_vus.add(article.link)
             afficher(f"  + {article.title}")
