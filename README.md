@@ -58,8 +58,17 @@ je dépose le nouveau fichier sur GitHub pour que le lancement automatique les u
 5. Exception : si l'article parle d'un **sujet exclu** (par exemple Copilot),
    il faut **au moins 2 mots-clés** pour le garder.
 
-Les titres sont écrits dans le tableau en mode `RAW` : un titre qui commencerait par `=`
-reste du texte et n'est jamais exécuté comme une formule.
+Les textes venus des flux passent par `proteger()` : un titre qui commencerait par `=`, `+`,
+`-` ou `@` reçoit une apostrophe devant, il reste du texte et n'est jamais exécuté comme une formule.
+
+## Le tableau Google Sheets
+
+- **Mobile** : vue courte pour le téléphone (statut, article cliquable, date), calculée
+  automatiquement depuis l'onglet Veille, sans les articles « Rejeté ».
+- **Veille** : la base complète. Colonnes A à P : Statut, Article, Source, Date, Lien, Résumé,
+  Niveau, Phase prévue, Lu ?, Notes, Langue, Date des faits, Mot-clé, ID, Ajouté par, Score.
+- **Planning** : nombre d'articles retenus et en réserve par phase.
+- **Mode d'emploi** : la légende des statuts et des onglets.
 
 ## Faire évoluer la veille
 

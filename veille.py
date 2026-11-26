@@ -47,8 +47,8 @@ JOURS_MAX = 14              # on ignore les articles de plus de 14 jours (marge 
 LONGUEUR_RESUME = 300       # certains flux mettent l'article entier : on ne garde que le début
 
 # Colonnes du tableau (comptées à partir de 0 : A = 0, E = 4, L = 11)
-COL_ARTICLE, COL_LIEN = 4, 11
-PREMIERE_LIGNE = 5          # les articles commencent à la ligne 5 (lignes 1 à 4 = titre et en-têtes)
+COL_ARTICLE, COL_LIEN = 1, 4      # B = Article, E = Lien
+PREMIERE_LIGNE = 2          # ligne 1 = en-têtes, les articles commencent à la ligne 2
 
 
 # ---------------------------------------------------------------------------
@@ -129,15 +129,21 @@ def deja_presents(lignes):
     return deja_vus
 
 
+def proteger(texte):
+    """Empêche un texte venu d'un flux RSS d'être lu comme une formule par Google Sheets."""
+    return "'" + texte if texte[:1] in ("=", "+", "-", "@") else texte
+
+
 def nouvelle_ligne(numero, source, article):
     """Une ligne du tableau, colonne par colonne de A à P."""
     date = article.get("published_parsed") or article.get("updated_parsed")
     return [
-        numero, "", "", "À trier",                          # ID, Niveau, Phase prévue, Statut
-        article.title, source, "",                          # Article, Source, Langue
-        datetime(*date[:3]).strftime("%d/%m/%Y") if date else "",   # Date
-        "", "", "",                                         # Date des faits, Mot-clé, Résumé
-        article.link, "Agent", "", "non", "",               # Lien, Ajouté par, Score, Lu ?, Notes
+        "À trier", proteger(article.title), proteger(source),        # Statut, Article, Source
+        datetime(*date[:3]).strftime("%d/%m/%Y") if date else "",     # Date
+        proteger(article.link), "",                                   # Lien, Résumé
+        "", "", "non", "",                                            # Niveau, Phase, Lu ?, Notes
+        "", "", "",                                                   # Langue, Date des faits, Mot-clé
+        numero, "Agent", "",                                          # ID, Ajouté par, Score
     ]
 
 
@@ -179,8 +185,9 @@ def collecter(mots_cles, mots_exclus, afficher=print, etape=lambda numero: None)
     nouvelles = [nouvelle_ligne(len(lignes) + i + 1, source, article)
                  for i, (source, article) in enumerate(gardes)]
     if nouvelles:
-        # RAW : le texte est écrit tel quel, jamais interprété comme une formule
-        tableau.append_rows(nouvelles, value_input_option="RAW", table_range="A4")
+        # USER_ENTERED : la date devient une vraie date (tri possible dans l'onglet Mobile) ;
+        # les textes passent par proteger(), donc aucun ne peut devenir une formule.
+        tableau.append_rows(nouvelles, value_input_option="USER_ENTERED", table_range="A1")
 
     afficher(f"\n{len(gardes)} nouvel(s) article(s) ajouté(s) avec le statut « À trier ».")
     return len(gardes)
