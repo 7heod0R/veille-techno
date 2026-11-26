@@ -8,3 +8,5 @@ test
 tests
 testing
 -copilot
+github actions
+dependabot
