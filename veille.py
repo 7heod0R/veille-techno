@@ -7,7 +7,7 @@ Les 3 étapes (les mêmes que sur le schéma de l'interface) :
   3. enregistrer les articles gardés dans mon Google Sheets (statut « À trier »).
 
 Utilisable de deux façons :
-  - python veille.py     -> automatique (GitHub Actions, chaque lundi)
+  - python veille.py     -> automatique (GitHub Actions, chaque jour)
   - python interface.py  -> fenêtre graphique sur mon PC
 """
 
@@ -43,7 +43,7 @@ SOURCES = {
 }
 
 # Réglages du tri
-JOURS_MAX = 14              # on ignore les articles de plus de 14 jours (la collecte est hebdomadaire)
+JOURS_MAX = 14              # on ignore les articles de plus de 14 jours (marge si un lancement est manqué)
 LONGUEUR_RESUME = 300       # certains flux mettent l'article entier : on ne garde que le début
 
 # Colonnes du tableau (comptées à partir de 0 : A = 0, E = 4, L = 11)

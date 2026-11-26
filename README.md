@@ -15,7 +15,7 @@ Il fonctionne en 3 étapes :
 | `veille.py` | Le moteur : les 3 étapes de la collecte |
 | `interface.py` | La fenêtre graphique (Tkinter) pour lancer la collecte sur mon PC |
 | `mots_cles.txt` | Mes mots-clés (un par ligne ; `-` devant = sujet exclu) |
-| `.github/workflows/veille.yml` | Le pipeline : lance `veille.py` chaque lundi sur GitHub |
+| `.github/workflows/veille.yml` | Le pipeline : lance `veille.py` chaque jour sur GitHub |
 
 ## La clé d'accès du robot
 
@@ -35,7 +35,7 @@ il n'a pas besoin d'y écrire, puisque les articles vont dans Google Sheets.
 
 ## Deux façons de lancer la collecte
 
-**Automatiquement sur GitHub :** chaque lundi à 6h17 (UTC), ou avec le bouton
+**Automatiquement sur GitHub :** tous les jours à 6h17 (UTC), ou avec le bouton
 **Run workflow** de l'onglet Actions.
 
 **Sur mon PC, avec la fenêtre :**
@@ -45,7 +45,7 @@ python interface.py
 ```
 Je modifie les mots-clés dans la fenêtre, je clique sur **Lancer la collecte**,
 puis sur **Ouvrir le tableau**. Les mots-clés sont enregistrés dans `mots_cles.txt` :
-je dépose le nouveau fichier sur GitHub pour que le lancement du lundi les utilise aussi.
+je dépose le nouveau fichier sur GitHub pour que le lancement automatique les utilise aussi.
 
 ## Les règles de tri : `est_pertinent()`
 
