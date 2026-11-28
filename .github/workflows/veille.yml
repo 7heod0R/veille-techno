@@ -4,7 +4,6 @@ name: Collecte de veille
 on:
     schedule:
     - cron: "18 6 * * *"    # tous les jours à 6h18 (heure UTC)
-    - cron: "37 10 * * *"   # TEST : aujourd'hui à 10h37 UTC (11h37 en France), à supprimer après
     workflow_dispatch:        # bouton "Run workflow" pour la lancer à la main
 
 permissions:
